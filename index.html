@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무더위 쉼터 찾기</title>
+    <style>
+        body { font-family: sans-serif; padding: 20px; max-width: 500px; margin: 0 auto; background-color: #f9f9f9; }
+        .card { background: #fff; padding: 15px; margin-top: 10px; border-radius: 8px; border: 1px solid #ddd; }
+        button { width: 100%; padding: 15px; background: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        #loading { color: blue; font-weight: bold; display: none; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <h2>📍 내 주변 무더위 쉼터</h2>
+    <button onclick="start()">현 위치 쉼터 찾기</button>
+    <div id="loading">데이터 로딩 중...</div>
+    <div id="result"></div>
+
+    <script>
+        // 1. 여기에 본인의 디코딩 인증키를 꼭 넣으세요!
+        const MY_KEY = 'a6428411d2a2e278131a879838396d58c6659ab1a9e6af9fa43699cccd452c16'; 
+
+        async function start() {
+            const resDiv = document.getElementById('result');
+            const loader = document.getElementById('loading');
+            resDiv.innerHTML = '';
+            loader.style.display = 'block';
+
+            navigator.geolocation.getCurrentPosition(async (pos) => {
+                const lat = pos.coords.latitude;
+                const lon = pos.coords.longitude;
+
+                try {
+                    // CORS 에러 방지를 위한 프록시 추가 (allorigins 사용)
+                    const targetUrl = `https://apis.data.go.kr/1741000/HeatWaveShelter2/getHeatWaveShelterList2?serviceKey=${MY_KEY}&type=json&numOfRows=50`;
+                    const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(targetUrl)}`;
+
+                    const response = await fetch(proxyUrl);
+                    const rawData = await response.json();
+                    const data = JSON.parse(rawData.contents); // 프록시를 거치면 한번 더 파싱 필요
+
+                    if(!data.HeatWaveShelter) throw new Error("인증키 오류나 데이터 없음");
+
+                    const list = data.HeatWaveShelter[1].row;
+                    
+                    // 거리순 정렬 후 상위 5개 출력
+                    list.sort((a, b) => {
+                        const distA = Math.hypot(lat - a.la, lon - a.lo);
+                        const distB = Math.hypot(lat - b.la, lon - b.lo);
+                        return distA - distB;
+                    });
+
+                    loader.style.display = 'none';
+                    list.slice(0, 5).forEach(item => {
+                        resDiv.innerHTML += `
+                            <div class="card">
+                                <strong>${item.restname}</strong><br>
+                                ${item.restaddr}
+                            </div>`;
+                    });
+
+                } catch (e) {
+                    loader.style.display = 'none';
+                    alert("오류 발생: " + e.message + "\n인증키를 다시 확인하거나 잠시 후 시도하세요.");
+                }
+            }, () => alert("위치 권한을 허용해주세요."));
+        }
+    </script>
+</body>
+</html>
